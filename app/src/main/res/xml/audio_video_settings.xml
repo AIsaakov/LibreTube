@@ -73,6 +73,12 @@
             app:key="loudness_normalization"
             app:title="@string/loudness_normalization" />
 
+        <com.github.libretube.ui.views.LoudnessBoostPreference
+            android:dependency="loudness_normalization"
+            android:icon="@drawable/ic_volume"
+            app:key="loudness_max_boost"
+            app:title="@string/loudness_max_boost" />
+
     </PreferenceCategory>
 
 </PreferenceScreen>

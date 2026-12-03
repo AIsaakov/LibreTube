@@ -52,9 +52,12 @@ class LoudnessNormalizer : BaseAudioProcessor() {
     private var smoothingPosition = 0
     private var smoothingSum = 0.0
 
-    /** Applies the gain that brings audio of the given loudness to the target. */
-    fun setLoudness(loudnessDb: Float?) {
-        gainDb = gainDb(loudnessDb)
+    /**
+     * Applies the gain that brings audio of the given loudness to the target, turning it up by
+     * at most [maxBoostDb] if that isn't null.
+     */
+    fun setLoudness(loudnessDb: Float?, maxBoostDb: Float? = null) {
+        gainDb = gainDb(loudnessDb, maxBoostDb)
     }
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
@@ -175,8 +178,12 @@ class LoudnessNormalizer : BaseAudioProcessor() {
 
         /**
          * The gain in dB that brings audio of the given loudness to YouTube's loudness target,
-         * or 0 if the loudness isn't known.
+         * at most [maxBoostDb] if that isn't null, or 0 if the loudness isn't known.
          */
-        fun gainDb(loudnessDb: Float?): Float = if (loudnessDb == null) 0f else -loudnessDb
+        fun gainDb(loudnessDb: Float?, maxBoostDb: Float? = null): Float {
+            if (loudnessDb == null) return 0f
+            val gainDb = -loudnessDb
+            return if (maxBoostDb == null) gainDb else gainDb.coerceAtMost(maxBoostDb)
+        }
     }
 }

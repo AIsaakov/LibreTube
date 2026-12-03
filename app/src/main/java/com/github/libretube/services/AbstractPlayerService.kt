@@ -126,13 +126,14 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
         val enabled = PlayerHelper.loudnessNormalization
         val audioFormat = exoPlayer?.let { PlayerHelper.getCurrentAudioFormat(it) }
         val loudnessDb = audioFormat?.takeIf { enabled }?.let { getLoudnessDb(it) }
+        val maxBoostDb = PlayerHelper.loudnessMaxBoostDb
         Log.d(
             TAG(),
             "Loudness of audio format ${audioFormat?.id}: $loudnessDb dB, " +
-                "gain ${LoudnessNormalizer.gainDb(loudnessDb)} dB"
+                "gain ${LoudnessNormalizer.gainDb(loudnessDb, maxBoostDb)} dB"
         )
         loudnessNormalizer.enabled = enabled
-        loudnessNormalizer.setLoudness(loudnessDb)
+        loudnessNormalizer.setLoudness(loudnessDb, maxBoostDb)
     }
 
     override fun onCustomCommand(

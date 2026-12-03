@@ -338,6 +338,10 @@ object PlayerHelper {
             true
         )
 
+    /** How far quiet videos are turned up at most, in dB, or null for no limit. */
+    val loudnessMaxBoostDb: Float?
+        get() = PreferenceHelper.getString(PreferenceKeys.LOUDNESS_MAX_BOOST, "").toFloatOrNull()
+
     val playAutomatically: Boolean
         get() = PreferenceHelper.getBoolean(
             PreferenceKeys.PLAY_AUTOMATICALLY,

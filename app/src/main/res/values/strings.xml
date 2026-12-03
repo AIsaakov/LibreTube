@@ -368,6 +368,9 @@
     <string name="sleep_timer">Sleep timer</string>
     <string name="skip_silence">Skip silence</string>
     <string name="loudness_normalization">Normalize volume</string>
+    <string name="loudness_max_boost">Maximum volume boost</string>
+    <string name="no_limit">No limit</string>
+    <string name="loudness_boost_db">%1$d dB</string>
     <string name="loudness_normalization_summary">Turn loud videos down and quiet ones up, so videos play at a similar volume</string>
     <string name="help">Help</string>
     <string name="faq">FAQ</string>
