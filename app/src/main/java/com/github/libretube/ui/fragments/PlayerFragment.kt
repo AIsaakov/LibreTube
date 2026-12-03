@@ -818,6 +818,13 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
     }
 
     private fun setFullscreen() {
+        // The controls stay off while the player is minimized and only come back once it has
+        // finished expanding, so expand it first, e.g. when the mini player is rotated to
+        // landscape with auto fullscreen on.
+        if (commonPlayerViewModel.isMiniPlayerVisible.value == true) {
+            binding.playerMotionLayout.transitionToStart()
+        }
+
         // set status bar icon color to white
         windowInsetsControllerCompat.isAppearanceLightStatusBars = false
 
