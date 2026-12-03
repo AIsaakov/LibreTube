@@ -1,6 +1,7 @@
 package com.github.libretube.services
 
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -31,6 +32,7 @@ import com.github.libretube.api.JsonHelper
 import com.github.libretube.api.obj.Segment
 import com.github.libretube.api.obj.StreamItem
 import com.github.libretube.constants.IntentData
+import com.github.libretube.constants.PreferenceKeys
 import com.github.libretube.enums.PlayerCommand
 import com.github.libretube.enums.PlayerEvent
 import com.github.libretube.enums.SbSkipOptions
@@ -41,6 +43,7 @@ import com.github.libretube.extensions.toastFromMainThread
 import com.github.libretube.extensions.updateParameters
 import com.github.libretube.helpers.PlayerHelper
 import com.github.libretube.helpers.PlayerHelper.getCurrentSegment
+import com.github.libretube.helpers.PreferenceHelper
 import com.github.libretube.player.LoudnessNormalizer
 import com.github.libretube.ui.activities.MainActivity
 import com.github.libretube.util.DefaultTrackSelectorWithAudioQualitySupport
@@ -81,6 +84,16 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
     protected var shouldHandleAutoplay = true
 
     private val loudnessNormalizer = LoudnessNormalizer()
+
+    // Kept in a field because the preferences only hold a weak reference to their listeners.
+    private val loudnessSettingsListener =
+        SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == PreferenceKeys.LOUDNESS_NORMALIZATION ||
+                key == PreferenceKeys.LOUDNESS_MAX_BOOST
+            ) {
+                updateLoudnessNormalization()
+            }
+        }
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -383,6 +396,7 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
         setMediaNotificationProvider(notificationProvider!!)
 
         createPlayerAndMediaSession()
+        PreferenceHelper.settings.registerOnSharedPreferenceChangeListener(loudnessSettingsListener)
     }
 
     open fun getIntentActivity(): Class<*> = MainActivity::class.java
@@ -513,6 +527,7 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
         handler.postDelayed(50) {
             saveWatchPosition()
 
+            PreferenceHelper.settings.unregisterOnSharedPreferenceChangeListener(loudnessSettingsListener)
             notificationProvider = null
 
             handler.removeCallbacksAndMessages(null)
