@@ -163,6 +163,7 @@ object DownloadHelper {
 
         withContext(Dispatchers.IO) {
             DatabaseHolder.Database.downloadDao().deleteDownload(download)
+            DownloadLoudnessHelper.remove(download.videoId)
         }
     }
 }

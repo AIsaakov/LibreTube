@@ -122,7 +122,7 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
      */
     protected open fun getLoudnessDb(audioFormat: Format): Float? = null
 
-    private fun updateLoudnessNormalization() {
+    protected fun updateLoudnessNormalization() {
         val enabled = PlayerHelper.loudnessNormalization
         val audioFormat = exoPlayer?.let { PlayerHelper.getCurrentAudioFormat(it) }
         val loudnessDb = audioFormat?.takeIf { enabled }?.let { getLoudnessDb(it) }
