@@ -31,6 +31,16 @@ class LoudnessNormalizerTest {
     }
 
     @Test
+    fun `turns quiet audio up by at most the maximum boost`() {
+        assertEquals(10f, LoudnessNormalizer.gainDb(-17.42f, maxBoostDb = 10f), 0f)
+    }
+
+    @Test
+    fun `turns loud audio down whatever the maximum boost`() {
+        assertEquals(-6.5f, LoudnessNormalizer.gainDb(6.5f, maxBoostDb = 0f), 0f)
+    }
+
+    @Test
     fun `leaves audio of unknown loudness unchanged`() {
         assertEquals(0f, LoudnessNormalizer.gainDb(null), 0f)
     }
