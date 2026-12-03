@@ -40,6 +40,23 @@ data class PipedStream(
      */
     val loudnessDb: Float? = null,
 ): Parcelable {
+    /**
+     * Identifies an audio stream among the streams of one video. Set as the id of the stream's
+     * [androidx.media3.common.Format], so that a format the player selected can be matched back
+     * to its stream.
+     */
+    fun audioFormatId() = "$itag${if (isDrc == true) "-drc" else ""}:${audioTrackId.orEmpty()}"
+
+    /**
+     * Whether a format the player selected is this stream's, by [audioFormatId]. The player
+     * prefixes the id with the index of the media source when it merges several sources
+     * (`0:251:en.4`), as it does to add subtitles to a video.
+     */
+    fun hasAudioFormatId(formatId: String?): Boolean {
+        val id = audioFormatId()
+        return formatId == id || formatId?.substringAfter(':') == id
+    }
+
     private fun getQualityString(videoId: String): String {
         return "${videoId}_${quality?.replace(" ", "_")}_$format." +
             mimeType?.split("/")?.last()

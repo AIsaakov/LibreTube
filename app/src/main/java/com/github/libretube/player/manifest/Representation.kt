@@ -37,6 +37,7 @@ data class Representation(
                 .setHeight(stream.height ?: -1).build()
         } else {
             Format.Builder()
+                .setId(stream.audioFormatId())
                 .setCodecs(stream.codec)
                 .setContainerMimeType(stream.mimeType)
                 .setSampleMimeType(MimeTypes.getAudioMediaMimeType(stream.codec))
