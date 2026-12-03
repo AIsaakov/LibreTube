@@ -64,4 +64,15 @@
 
     </PreferenceCategory>
 
+    <PreferenceCategory app:title="@string/audio">
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:icon="@drawable/ic_volume"
+            android:summary="@string/loudness_normalization_summary"
+            app:key="loudness_normalization"
+            app:title="@string/loudness_normalization" />
+
+    </PreferenceCategory>
+
 </PreferenceScreen>

@@ -26,6 +26,7 @@ import androidx.media3.common.Format
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
+import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -33,6 +34,8 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.LoadControl
 import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.text.TextOutput
 import androidx.media3.exoplayer.text.TextRenderer
@@ -329,6 +332,12 @@ object PlayerHelper {
             false
         )
 
+    val loudnessNormalization: Boolean
+        get() = PreferenceHelper.getBoolean(
+            PreferenceKeys.LOUDNESS_NORMALIZATION,
+            true
+        )
+
     val playAutomatically: Boolean
         get() = PreferenceHelper.getBoolean(
             PreferenceKeys.PLAY_AUTOMATICALLY,
@@ -434,8 +443,21 @@ object PlayerHelper {
     }
 
     @OptIn(UnstableApi::class)
-    private fun createRendererFactory(context: Context): DefaultRenderersFactory {
+    private fun createRendererFactory(
+        context: Context,
+        audioProcessors: Array<AudioProcessor>
+    ): DefaultRenderersFactory {
         val renderersFactory = object : DefaultRenderersFactory(context) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioOutputPlaybackParameters: Boolean
+            ): AudioSink = DefaultAudioSink.Builder(context)
+                .setEnableFloatOutput(enableFloatOutput)
+                .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParameters)
+                .setAudioProcessors(audioProcessors)
+                .build()
+
             override fun buildTextRenderers(
                 context: Context,
                 output: TextOutput,
@@ -453,9 +475,15 @@ object PlayerHelper {
 
     /**
      * Create a basic player, that is used for all types of playback situations inside the app
+     *
+     * @param audioProcessors processors applied to the audio before speed changes
      */
     @OptIn(androidx.media3.common.util.UnstableApi::class)
-    fun createPlayer(context: Context, trackSelector: DefaultTrackSelector): ExoPlayer {
+    fun createPlayer(
+        context: Context,
+        trackSelector: DefaultTrackSelector,
+        audioProcessors: Array<AudioProcessor> = emptyArray()
+    ): ExoPlayer {
         val dataSourceFactory = DefaultDataSource.Factory(context)
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
@@ -464,7 +492,7 @@ object PlayerHelper {
 
         return ExoPlayer.Builder(context)
             .setUsePlatformDiagnostics(false)
-            .setRenderersFactory(createRendererFactory(context))
+            .setRenderersFactory(createRendererFactory(context, audioProcessors))
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
             .setTrackSelector(trackSelector)
             .setHandleAudioBecomingNoisy(true)
@@ -609,6 +637,10 @@ object PlayerHelper {
 
     fun getCurrentVideoFormat(player: Player): Format? {
         return getCurrentFormatByTrackType(player, C.TRACK_TYPE_VIDEO)
+    }
+
+    fun getCurrentAudioFormat(player: Player): Format? {
+        return getCurrentFormatByTrackType(player, C.TRACK_TYPE_AUDIO)
     }
 
     fun getSubtitleRoleFlags(subtitle: Subtitle?): Int {
