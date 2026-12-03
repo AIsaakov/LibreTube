@@ -17,6 +17,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.view.KeyEvent
+import android.view.OrientationEventListener
 import android.view.PixelCopy
 import android.view.SurfaceView
 import android.view.View
@@ -77,6 +78,7 @@ import com.github.libretube.helpers.BackgroundHelper
 import com.github.libretube.helpers.DownloadHelper
 import com.github.libretube.helpers.ImageHelper
 import com.github.libretube.helpers.NavigationHelper
+import com.github.libretube.helpers.OrientationHelper
 import com.github.libretube.helpers.PlayerHelper
 import com.github.libretube.helpers.PlayerHelper.getCurrentSegment
 import com.github.libretube.helpers.ThemeHelper
@@ -164,6 +166,26 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
 
     // check if pip is entered via the dedicated button
     private var isEnteringPiPMode = false
+
+    /**
+     * Whether the screen is held in portrait after leaving fullscreen in landscape with auto
+     * fullscreen on. Following the sensor right away would turn the screen straight back to
+     * landscape and into fullscreen, so the hold lasts until the device is upright.
+     */
+    private var isPortraitHeld = false
+
+    private val uprightListener by lazy {
+        object : OrientationEventListener(requireContext()) {
+            override fun onOrientationChanged(orientation: Int) {
+                if (!OrientationHelper.isUpright(orientation)) return
+
+                releasePortraitHold()
+                if (_binding != null && commonPlayerViewModel.isMiniPlayerVisible.value != true) {
+                    changeOrientationMode()
+                }
+            }
+        }
+    }
 
     private val baseActivity get() = activity as AbstractPlayerHostActivity
     private val windowInsetsControllerCompat
@@ -632,6 +654,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
                     playerBackgroundBinding.sbSkipBtn.isGone = true
 
                     baseActivity.setPlayerContainerProgress(1f)
+                    releasePortraitHold()
                     baseActivity.requestOrientationChange()
                 }
 
@@ -818,6 +841,8 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
     }
 
     private fun setFullscreen() {
+        if (releasePortraitHold()) changeOrientationMode()
+
         // set status bar icon color to white
         windowInsetsControllerCompat.isAppearanceLightStatusBars = false
 
@@ -839,6 +864,8 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
 
         if (!PlayerHelper.autoFullscreenEnabled) {
             baseActivity.requestedOrientation = baseActivity.screenOrientationPref
+        } else if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            holdPortraitUntilUpright()
         }
 
         openOrCloseFullscreenDialog(false)
@@ -951,6 +978,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         super.onDestroy()
 
         handler.removeCallbacksAndMessages(null)
+        releasePortraitHold()
 
         if (::playerController.isInitialized && playerController.isConnected) {
             playerController.removeListener(playerListener)
@@ -1326,6 +1354,28 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         chaptersViewModel.chaptersLiveData.postValue(
             chaptersViewModel.chapters.plus(highlightChapter).sortedBy { it.start }
         )
+    }
+
+    @SuppressLint("SourceLockedOrientationActivity")
+    private fun holdPortraitUntilUpright() {
+        // without an orientation sensor, the screen doesn't follow the sensor into landscape
+        if (!uprightListener.canDetectOrientation()) return
+
+        baseActivity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        isPortraitHeld = true
+        uprightListener.enable()
+    }
+
+    /**
+     * End the hold from [holdPortraitUntilUpright], if any, without changing the requested
+     * orientation. Returns whether the screen was held in portrait.
+     */
+    private fun releasePortraitHold(): Boolean {
+        if (!isPortraitHeld) return false
+
+        isPortraitHeld = false
+        uprightListener.disable()
+        return true
     }
 
     /**
