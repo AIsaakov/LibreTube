@@ -34,6 +34,11 @@ data class PipedStream(
     val lastModified: Long? = null,
     val isDrc: Boolean? = null,
     val xtags: String? = null,
+    /**
+     * Loudness of an audio stream in dB relative to YouTube's loudness target, negative when
+     * quieter, or null if YouTube didn't report it.
+     */
+    val loudnessDb: Float? = null,
 ): Parcelable {
     private fun getQualityString(videoId: String): String {
         return "${videoId}_${quality?.replace(" ", "_")}_$format." +

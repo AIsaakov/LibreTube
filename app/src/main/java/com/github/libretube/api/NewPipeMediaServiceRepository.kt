@@ -75,7 +75,9 @@ private fun VideoStream.toPipedStream() = PipedStream(
     xtags = itagItem?.xtags,
 )
 
-private fun AudioStream.toPipedStream() = PipedStream(
+private fun AudioStream.toPipedStream(
+    loudness: Map<YoutubeLoudnessReader.FormatKey, Float> = emptyMap()
+) = PipedStream(
     url = content,
     format = format?.toString(),
     quality = "$averageBitrate bits",
@@ -97,6 +99,9 @@ private fun AudioStream.toPipedStream() = PipedStream(
     lastModified = itagItem?.lastModified,
     isDrc = itagItem?.isDrc,
     xtags = itagItem?.xtags,
+    loudnessDb = itagItem?.let {
+        loudness[YoutubeLoudnessReader.FormatKey(it.id, it.isDrc == true, audioTrackId)]
+    },
 )
 
 fun StreamInfoItem.toStreamItem(
@@ -286,14 +291,21 @@ class NewPipeMediaServiceRepository : MediaServiceRepository {
 
     override suspend fun getStreams(videoId: String): Streams = withContext(Dispatchers.IO) {
         val respAsync = async {
-            StreamInfo.getInfo("$YOUTUBE_FRONTEND_URL/watch?v=$videoId")
+            val extractor = NewPipeExtractorInstance.extractor
+                .getStreamExtractor("$YOUTUBE_FRONTEND_URL/watch?v=$videoId")
+            extractor.fetchPage()
+            val loudness = (extractor as? YoutubeStreamExtractor)
+                ?.let { YoutubeLoudnessReader.read(it) }
+                .orEmpty()
+            StreamInfo.getInfo(extractor) to loudness
         }
         val dislikesAsync = async {
             if (PlayerHelper.localRYD) runCatching {
                 RetrofitInstance.externalApi.getVotes(videoId).dislikes
             }.getOrElse { -1 } else -1
         }
-        val (resp, dislikes) = Pair(respAsync.await(), dislikesAsync.await())
+        val (resp, loudness) = respAsync.await()
+        val dislikes = dislikesAsync.await()
 
         Streams(
             title = resp.name,
@@ -334,7 +346,7 @@ class NewPipeMediaServiceRepository : MediaServiceRepository {
                     start = it.startTimeSeconds.toLong()
                 )
             },
-            audioStreams = resp.audioStreams.map { it.toPipedStream() },
+            audioStreams = resp.audioStreams.map { it.toPipedStream(loudness) },
             videoStreams = resp.videoOnlyStreams.map { it.toPipedStream().copy(videoOnly = true,) },
                     //+ resp.videoStreams.map { it.toPipedStream().copy(videoOnly = false) },
             previewFrames = resp.previewFrames.map {
