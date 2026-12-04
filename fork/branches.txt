@@ -19,3 +19,4 @@ feat/hide-from-feed
 fix/save-position-on-navigate
 fix/rotate-mini-player-fullscreen
 fix/exit-fullscreen-portrait
+feat/loudness-normalization
