@@ -70,6 +70,8 @@ object PreferenceKeys {
     const val ALTERNATIVE_PIP_CONTROLS = "alternative_pip_controls"
     const val TRACK_KEYS_SEEK = "track_keys_seek"
     const val SKIP_SILENCE = "skip_silence"
+    const val LOUDNESS_NORMALIZATION = "loudness_normalization"
+    const val LOUDNESS_MAX_BOOST = "loudness_max_boost"
     const val AUTOPLAY_COUNTDOWN = "autoplay_countdown"
     const val AUTO_FULLSCREEN_SHORTS = "auto_fullscreen_shorts"
     const val PLAY_AUTOMATICALLY = "play_automatically"

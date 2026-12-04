@@ -209,6 +209,9 @@ open class OnlinePlayerService : AbstractPlayerService() {
         }.getOrElse { emptyList() }
     }
 
+    override fun getLoudnessDb(audioFormat: Format): Float? =
+        streams?.audioStreams?.firstOrNull { it.hasAudioFormatId(audioFormat.id) }?.loudnessDb
+
     override fun navigateVideo(videoId: String) {
         this.streams = null
 

@@ -1,6 +1,7 @@
 package com.github.libretube.services
 
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -12,9 +13,11 @@ import androidx.core.os.bundleOf
 import androidx.core.os.postDelayed
 import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.Format
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.Log
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -29,6 +32,7 @@ import com.github.libretube.api.JsonHelper
 import com.github.libretube.api.obj.Segment
 import com.github.libretube.api.obj.StreamItem
 import com.github.libretube.constants.IntentData
+import com.github.libretube.constants.PreferenceKeys
 import com.github.libretube.enums.PlayerCommand
 import com.github.libretube.enums.PlayerEvent
 import com.github.libretube.enums.SbSkipOptions
@@ -39,6 +43,8 @@ import com.github.libretube.extensions.toastFromMainThread
 import com.github.libretube.extensions.updateParameters
 import com.github.libretube.helpers.PlayerHelper
 import com.github.libretube.helpers.PlayerHelper.getCurrentSegment
+import com.github.libretube.helpers.PreferenceHelper
+import com.github.libretube.player.LoudnessNormalizer
 import com.github.libretube.ui.activities.MainActivity
 import com.github.libretube.util.DefaultTrackSelectorWithAudioQualitySupport
 import com.github.libretube.util.NowPlayingNotification
@@ -77,6 +83,18 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
      */
     protected var shouldHandleAutoplay = true
 
+    private val loudnessNormalizer = LoudnessNormalizer()
+
+    // Kept in a field because the preferences only hold a weak reference to their listeners.
+    private val loudnessSettingsListener =
+        SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == PreferenceKeys.LOUDNESS_NORMALIZATION ||
+                key == PreferenceKeys.LOUDNESS_MAX_BOOST
+            ) {
+                updateLoudnessNormalization()
+            }
+        }
+
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             super.onIsPlayingChanged(isPlaying)
@@ -105,6 +123,30 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
                 }
             }
         }
+
+        override fun onTracksChanged(tracks: Tracks) {
+            updateLoudnessNormalization()
+        }
+    }
+
+    /**
+     * The loudness of the given audio format in dB relative to YouTube's loudness target, or
+     * null if it isn't known.
+     */
+    protected open fun getLoudnessDb(audioFormat: Format): Float? = null
+
+    protected fun updateLoudnessNormalization() {
+        val enabled = PlayerHelper.loudnessNormalization
+        val audioFormat = exoPlayer?.let { PlayerHelper.getCurrentAudioFormat(it) }
+        val loudnessDb = audioFormat?.takeIf { enabled }?.let { getLoudnessDb(it) }
+        val maxBoostDb = PlayerHelper.loudnessMaxBoostDb
+        Log.d(
+            TAG(),
+            "Loudness of audio format ${audioFormat?.id}: $loudnessDb dB, " +
+                "gain ${LoudnessNormalizer.gainDb(loudnessDb, maxBoostDb)} dB"
+        )
+        loudnessNormalizer.enabled = enabled
+        loudnessNormalizer.setLoudness(loudnessDb, maxBoostDb)
     }
 
     override fun onCustomCommand(
@@ -391,6 +433,7 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
         setMediaNotificationProvider(notificationProvider!!)
 
         createPlayerAndMediaSession()
+        PreferenceHelper.settings.registerOnSharedPreferenceChangeListener(loudnessSettingsListener)
     }
 
     open fun getIntentActivity(): Class<*> = MainActivity::class.java
@@ -432,7 +475,11 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
         val trackSelector = DefaultTrackSelectorWithAudioQualitySupport(this)
         this.trackSelector = trackSelector
 
-        val player = PlayerHelper.createPlayer(this, trackSelector)
+        val player = PlayerHelper.createPlayer(
+            this,
+            trackSelector,
+            arrayOf(loudnessNormalizer)
+        )
         // prevent android from putting LibreTube to sleep when locked
         player.setWakeMode(if (isOfflinePlayer) C.WAKE_MODE_LOCAL else C.WAKE_MODE_NETWORK)
         player.addListener(playerListener)
@@ -513,6 +560,7 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
         handler.postDelayed(50) {
             saveWatchPosition()
 
+            PreferenceHelper.settings.unregisterOnSharedPreferenceChangeListener(loudnessSettingsListener)
             notificationProvider = null
 
             handler.removeCallbacksAndMessages(null)
