@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaItem.SubtitleConfiguration
 import androidx.media3.common.MimeTypes
@@ -14,6 +15,7 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.source.SingleSampleMediaSource
+import com.github.libretube.api.MediaServiceRepository
 import com.github.libretube.constants.IntentData
 import com.github.libretube.db.DatabaseHelper
 import com.github.libretube.db.DatabaseHolder.Database
@@ -24,6 +26,8 @@ import com.github.libretube.extensions.parcelable
 import com.github.libretube.extensions.setMetadata
 import com.github.libretube.extensions.toAndroidUri
 import com.github.libretube.extensions.updateParameters
+import com.github.libretube.helpers.DownloadLoudnessHelper
+import com.github.libretube.helpers.NetworkHelper
 import com.github.libretube.helpers.PlayerHelper
 import com.github.libretube.parcelable.PlayerData
 import com.github.libretube.repo.UserDataRepositoryHelper
@@ -126,6 +130,7 @@ open class OfflinePlayerService : AbstractPlayerService() {
             )
 
             setMediaItem(downloadWithItems)
+            lookUpMissingLoudness(downloadWithItems)
 
             // automatically start playback when using the audio player
             exoPlayer?.playWhenReady = PlayerHelper.playAutomatically || isAudioOnlyPlayer
@@ -140,6 +145,32 @@ open class OfflinePlayerService : AbstractPlayerService() {
                     ) exoPlayer?.seekTo(it)
                 }
             }
+        }
+    }
+
+    override fun getLoudnessDb(audioFormat: Format): Float? = DownloadLoudnessHelper.get(videoId)
+
+    /**
+     * Looks up the loudness of a download made before loudness was saved with downloads, by
+     * fetching the video's streams once while online.
+     */
+    private fun lookUpMissingLoudness(downloadWithItems: DownloadWithItems) {
+        val videoId = downloadWithItems.download.videoId
+        val audioItem = downloadWithItems.downloadItems.firstOrNull { it.type == FileType.AUDIO }
+            ?: return
+        if (!PlayerHelper.loudnessNormalization || DownloadLoudnessHelper.get(videoId) != null) {
+            return
+        }
+        if (!NetworkHelper.isNetworkAvailable(this)) return
+
+        scope.launch {
+            val loudnessDb = withContext(Dispatchers.IO) {
+                runCatching { MediaServiceRepository.instance.getStreams(videoId) }.getOrNull()
+                    ?.let { DownloadLoudnessHelper.findLoudness(it.audioStreams, audioItem) }
+            } ?: return@launch
+
+            DownloadLoudnessHelper.save(videoId, loudnessDb)
+            if (this@OfflinePlayerService.videoId == videoId) updateLoudnessNormalization()
         }
     }
 

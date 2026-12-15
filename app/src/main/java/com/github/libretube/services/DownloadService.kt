@@ -44,6 +44,7 @@ import com.github.libretube.extensions.toastFromMainDispatcher
 import com.github.libretube.extensions.toastFromMainThread
 import com.github.libretube.helpers.DownloadHelper
 import com.github.libretube.helpers.DownloadHelper.getNotificationId
+import com.github.libretube.helpers.DownloadLoudnessHelper
 import com.github.libretube.helpers.ImageHelper
 import com.github.libretube.helpers.NetworkHelper
 import com.github.libretube.helpers.PlayerHelper
@@ -154,6 +155,9 @@ class DownloadService : LifecycleService() {
             storeVideoMetadata(videoId, streams)
 
             val downloadItems = streams.toDownloadItems(downloadData)
+            downloadItems.firstOrNull { it.type == FileType.AUDIO }
+                ?.let { DownloadLoudnessHelper.findLoudness(streams.audioStreams, it) }
+                ?.let { DownloadLoudnessHelper.save(videoId, it) }
             for (downloadItem in downloadItems) {
                 start(downloadItem)
             }

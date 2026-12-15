@@ -120,6 +120,10 @@
 
 ## Rules for NewPipeExtractor
 -keep class org.schabi.newpipe.extractor.timeago.patterns.** { *; }
+# YoutubeLoudnessReader reads these fields by reflection
+-keepclassmembers class org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeStreamExtractor {
+    private com.grack.nanojson.JsonObject *StreamingData;
+}
 -keep class org.mozilla.javascript.** { *; }
 -keep class org.mozilla.javascript.engine.** { *; }
 -dontwarn org.mozilla.javascript.JavaToJSONConverters

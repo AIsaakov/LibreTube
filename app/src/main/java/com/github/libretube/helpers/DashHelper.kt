@@ -148,6 +148,7 @@ object DashHelper {
         stream: PipedStream
     ): Element {
         val representation = doc.createElement("Representation")
+        representation.setAttribute("id", stream.audioFormatId())
         representation.setAttribute("bandwidth", stream.bitrate.toString())
         representation.setAttribute("codecs", stream.codec!!)
         representation.setAttribute("mimeType", stream.mimeType!!)
