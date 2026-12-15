@@ -8,12 +8,18 @@ import com.github.libretube.ui.views.CustomExoPlayerView
 /**
  * A class that handles the scale animation in [CustomExoPlayerView] when entering/exiting
  * fullscreen using the swipe gesture.
+ *
+ * @param videoFrameScale the scale of [videoFrameView] outside of the animation, which isn't 1 when
+ * fullscreen opens with the video zoomed to fill
+ * @param onScaleAnimationEnd called once [videoFrameView] is back at [videoFrameScale]
  */
 class FullscreenGestureAnimationController(
     private val playerView: CustomExoPlayerView,
     private val videoFrameView: View,
     private val onSwipeUpCompleted: () -> Unit,
     private val onSwipeDownCompleted: () -> Unit,
+    private val videoFrameScale: () -> Float,
+    private val onScaleAnimationEnd: () -> Unit,
 ) {
     enum class SwipeDirection { UP, DOWN, NONE }
 
@@ -79,14 +85,15 @@ class FullscreenGestureAnimationController(
 
         // Reset scale
         if (shouldHandleSwipe) videoFrameView.animate()
-            .scaleX(1f)
-            .scaleY(1f)
+            .scaleX(videoFrameScale())
+            .scaleY(videoFrameScale())
             .setInterpolator(AccelerateDecelerateInterpolator())
             .setDuration(150)
             .withEndAction {
                 // Reset pivot point back to the center
                 videoFrameView.pivotY = videoFrameView.height / 2f
                 videoFrameView.pivotX = videoFrameView.width / 2f
+                onScaleAnimationEnd()
             }
             .start()
 
