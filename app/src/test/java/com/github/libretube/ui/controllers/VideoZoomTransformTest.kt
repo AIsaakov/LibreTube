@@ -207,6 +207,43 @@ class VideoZoomTransformTest {
         assertEquals(translationY, transform.translationY, DELTA)
     }
 
+    @Test
+    fun zoomToFillCanBePinchedBackToTheFittedVideo() {
+        val transform = pillarboxed()
+        transform.zoomToFill()
+        assertTrue(transform.isAtFill)
+        assertEquals(1.25f, transform.scale, DELTA)
+
+        transform.pinch(0.5f)
+        assertEquals(1f, transform.scale, DELTA)
+        assertFalse(transform.isZoomed)
+
+        // it stays fitted when the sizes change
+        transform.rotateToPortrait()
+        assertEquals(1f, transform.scale, DELTA)
+    }
+
+    @Test
+    fun zoomToFillAppliesOnceTheVideoSizeIsKnown() {
+        // until the video's size is known, the frame is as large as the viewport
+        val transform = VideoZoomTransform().apply { setSizes(2250f, 1012.5f, 2250f, 1012.5f) }
+        transform.zoomToFill()
+        assertEquals(1f, transform.scale, DELTA)
+
+        transform.setSizes(1800f, 1012.5f, 2250f, 1012.5f)
+        assertEquals(1.25f, transform.scale, DELTA)
+    }
+
+    @Test
+    fun resetEndsZoomToFill() {
+        val transform = pillarboxed()
+        transform.zoomToFill()
+        transform.reset()
+
+        transform.rotateToPortrait()
+        assertEquals(1f, transform.scale, DELTA)
+    }
+
     private companion object {
         const val DELTA = 0.01f
     }
