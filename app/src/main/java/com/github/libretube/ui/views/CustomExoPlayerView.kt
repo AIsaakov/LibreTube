@@ -1314,7 +1314,7 @@ class CustomExoPlayerView(
     }
 
     /**
-     * Whether pinching zooms freely instead of switching between the Fit and Zoom resize modes.
+     * Whether pinching zooms the video. Outside of fullscreen, pinching does nothing.
      */
     private val isFreeZoomEnabled get() = PlayerHelper.pinchGestureEnabled && isFullscreen()
 
@@ -1393,22 +1393,6 @@ class CustomExoPlayerView(
 
         pinchZoomController.onPan(dx, dy)
         return true
-    }
-
-    override fun onZoom() {
-        if (!PlayerHelper.pinchGestureEnabled || isFullscreen()) return
-        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-
-        if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
-            subtitleView?.setBottomPaddingFraction(SUBTITLE_BOTTOM_PADDING_FRACTION)
-        }
-    }
-
-    override fun onMinimize() {
-        if (!PlayerHelper.pinchGestureEnabled || isFullscreen()) return
-        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-
-        subtitleView?.setBottomPaddingFraction(SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION)
     }
 
     override fun onLongPress() {

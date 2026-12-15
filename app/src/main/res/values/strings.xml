@@ -334,7 +334,7 @@
     <string name="pinch_control">Pinch control</string>
     <string name="zoom_factor">%1$.1fx</string>
     <string name="zoomed_to_fill">Zoomed to fill</string>
-    <string name="pinch_control_summary">Use pinch gesture to zoom in/out. In fullscreen, zoom freely and drag to move the zoomed video</string>
+    <string name="pinch_control_summary">Use pinch gesture to zoom in/out in fullscreen. Drag to move the zoomed video</string>
     <string name="comments_disabled">Comments are disabled by the uploader.</string>
     <string name="no_comments_available">This video has no comments.</string>
     <string name="theme_monochrome">Minimalistic monochrome</string>

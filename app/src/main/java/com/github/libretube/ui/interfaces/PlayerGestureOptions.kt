@@ -18,10 +18,6 @@ interface PlayerGestureOptions {
 
     fun onSwipeEnd()
 
-    fun onZoom()
-
-    fun onMinimize()
-
     fun onScaleBegin()
 
     /**
