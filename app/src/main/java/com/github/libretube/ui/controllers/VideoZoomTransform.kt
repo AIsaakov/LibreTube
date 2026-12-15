@@ -26,6 +26,13 @@ class VideoZoomTransform {
     private var viewportWidth = 0f
     private var viewportHeight = 0f
 
+    /**
+     * Whether the scale follows [fillScale] when the sizes change. Unlike [isAtFill], this holds
+     * through sizes whose [fillScale] is 1, such as those before the video's size is known.
+     */
+    var followsFill = false
+        private set
+
     private var gestureStartScale = 1f
     private var gestureRange: ClosedFloatingPointRange<Float>? = null
 
@@ -73,7 +80,7 @@ class VideoZoomTransform {
         scale = scale,
         centreX = if (frameWidth > 0f) -translationX / (scale * frameWidth) else 0f,
         centreY = if (frameHeight > 0f) -translationY / (scale * frameHeight) else 0f,
-        isAtFill = isZoomed && isAtFill,
+        isAtFill = followsFill || (isZoomed && isAtFill),
     )
 
     /**
@@ -82,10 +89,19 @@ class VideoZoomTransform {
      * fill the current viewport instead of keeping its scale.
      */
     fun restore(state: State) {
+        followsFill = state.isAtFill
         scale = if (state.isAtFill) fillScale else state.scale.coerceIn(1f, maxScale)
         translationX = -state.centreX * scale * frameWidth
         translationY = -state.centreY * scale * frameHeight
         clampTranslation()
+    }
+
+    /**
+     * Zooms the centred video to fill the viewport, and keeps it filled when the sizes change,
+     * until the next zoom or [reset].
+     */
+    fun zoomToFill() {
+        restore(State(scale = fillScale, centreX = 0f, centreY = 0f, isAtFill = true))
     }
 
     fun beginGesture() {
@@ -99,6 +115,7 @@ class VideoZoomTransform {
      */
     fun scaleBy(factor: Float, focusX: Float, focusY: Float) {
         if (factor == 1f) return
+        followsFill = false
         val range = gestureRange ?: gestureRangeFor(factor).also { gestureRange = it }
 
         val newScale = (scale * factor).coerceIn(range)
@@ -121,6 +138,7 @@ class VideoZoomTransform {
     }
 
     fun reset() {
+        followsFill = false
         scale = 1f
         translationX = 0f
         translationY = 0f

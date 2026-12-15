@@ -39,7 +39,9 @@ class PinchZoomController(
         // viewport gets its new size before it lays out the frame, so both sizes are current here.
         frame.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             val restore = pendingRestore
-            if (restore == null && !transform.isZoomed) return@addOnLayoutChangeListener
+            if (restore == null && !transform.isZoomed && !transform.followsFill) {
+                return@addOnLayoutChangeListener
+            }
             updateSizes()
             restore?.let { transform.restore(it) }
             pendingRestore = null
@@ -74,10 +76,32 @@ class PinchZoomController(
     }
 
     /**
+     * Zooms the video to fill the viewport, and keeps it filled when the sizes change, until the
+     * next pinch or [reset].
+     */
+    fun zoomToFill() {
+        resetAnimator?.cancel()
+        remembered = null
+        pendingRestore = null
+        updateSizes()
+        transform.zoomToFill()
+        apply()
+    }
+
+    /**
+     * Applies the zoom to the frame again, after something else has scaled it.
+     */
+    fun reapply() {
+        if (resetAnimator?.isRunning == true) return
+        updateSizes()
+        apply()
+    }
+
+    /**
      * Resets the zoom, but keeps it for [restoreRemembered].
      */
     fun rememberAndReset(animate: Boolean) {
-        val state = transform.save().takeIf { transform.isZoomed }
+        val state = transform.save()
         reset(animate)
         remembered = state
     }
@@ -85,12 +109,15 @@ class PinchZoomController(
     /**
      * Applies the zoom saved by [rememberAndReset] once the frame has been laid out at the size it
      * changes to, since the zoom is relative to the frame's size.
+     *
+     * @return whether there was a zoom to apply
      */
-    fun restoreRemembered() {
-        pendingRestore = remembered ?: return
+    fun restoreRemembered(): Boolean {
+        pendingRestore = remembered ?: return false
         remembered = null
         resetAnimator?.cancel()
         frame.requestLayout()
+        return true
     }
 
     fun reset(animate: Boolean) {

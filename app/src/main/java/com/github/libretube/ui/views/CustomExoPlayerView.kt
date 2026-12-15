@@ -197,7 +197,9 @@ class CustomExoPlayerView(
             },
             onSwipeDownCompleted = {
                 if (isFullscreen()) playerCallback.toggleFullscreen()
-            }
+            },
+            videoFrameScale = { pinchZoomController.scale },
+            onScaleAnimationEnd = { pinchZoomController.reapply() }
         )
     }
 
@@ -234,7 +236,7 @@ class CustomExoPlayerView(
             hideZoomLabel()
         }
 
-        resizeMode = resizeModePref
+        applyResizeMode()
 
         // prevent the controls from disappearing while scrubbing the time bar
         if (!::seekBarListener.isInitialized) {
@@ -627,7 +629,7 @@ class CustomExoPlayerView(
             context.getString(R.string.player_resize_mode),
             R.drawable.ic_aspect_ratio,
             {
-                resizeModes.find { it.first == resizeMode }?.second?.let {
+                resizeModes.find { it.first == resizeModePref }?.second?.let {
                     context.getString(it)
                 }
             }
@@ -936,20 +938,43 @@ class CustomExoPlayerView(
         BaseBottomSheet()
             .setSimpleItems(
                 resizeModes.map { context.getString(it.second) },
-                preselectedItem = resizeModes.first { it.first == resizeMode }.second.let {
+                preselectedItem = resizeModes.first { it.first == resizeModePref }.second.let {
                     context.getString(it)
                 }
             ) { index ->
-                resizeMode = resizeModes[index].first
+                // automatically remember the resize mode for the next session
+                resizeModePref = resizeModes[index].first
+                applyResizeMode()
             }
             .show(supportFragmentManager)
     }
 
-    override fun setResizeMode(resizeMode: Int) {
-        super.setResizeMode(resizeMode)
-        pinchZoomController.reset(animate = false)
-        // automatically remember the resize mode for the next session
-        resizeModePref = resizeMode
+    /**
+     * Whether the Zoom resize mode is shown by zooming the fitted video to fill the screen. The
+     * resize mode itself crops the video, so pinching couldn't bring back the cropped parts.
+     */
+    private val isZoomModePinchable
+        get() = isFreeZoomEnabled && resizeModePref == AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+
+    private fun applyResizeMode() {
+        updateFrameResizeMode()
+        resetZoomToDefault()
+    }
+
+    private fun updateFrameResizeMode() {
+        resizeMode =
+            if (isZoomModePinchable) AspectRatioFrameLayout.RESIZE_MODE_FIT else resizeModePref
+    }
+
+    /**
+     * Sets the zoom a video starts with in the selected resize mode.
+     */
+    private fun resetZoomToDefault() {
+        if (isZoomModePinchable) {
+            pinchZoomController.zoomToFill()
+        } else {
+            pinchZoomController.reset(animate = false)
+        }
     }
 
     override fun onRepeatModeClicked() {
@@ -1321,7 +1346,8 @@ class CustomExoPlayerView(
     private var isPinching = false
 
     /**
-     * The orientation of the screen while the player was last laid out in fullscreen.
+     * The orientation of the screen while the player was last laid out in fullscreen, or undefined
+     * outside of fullscreen.
      */
     private var fullscreenOrientation = Configuration.ORIENTATION_UNDEFINED
 
@@ -1432,7 +1458,8 @@ class CustomExoPlayerView(
     override fun onFullscreenChange(isFullscreen: Boolean) {
         if (isFullscreen) {
             fullscreenOrientation = resources.configuration.orientation
-            pinchZoomController.restoreRemembered()
+            updateFrameResizeMode()
+            if (!pinchZoomController.restoreRemembered()) resetZoomToDefault()
             if (PlayerHelper.swipeGestureEnabled) {
                 brightnessHelper.restoreSavedBrightness()
             }
@@ -1444,13 +1471,20 @@ class CustomExoPlayerView(
                 subtitleView?.setBottomPaddingFraction(SUBTITLE_BOTTOM_PADDING_FRACTION)
             }
         } else {
+            // the Zoom resize mode crops the inline video by itself, so a zoom that shrinks back
+            // at the same time would crop it twice
+            val animate = resizeModePref != AspectRatioFrameLayout.RESIZE_MODE_ZOOM
             // a rotation that leaves fullscreen has already changed the orientation, while leaving
             // with the fullscreen button changes it afterwards, if at all
-            if (resources.configuration.orientation != fullscreenOrientation) {
-                pinchZoomController.rememberAndReset(animate = true)
+            val hasRotated = fullscreenOrientation != Configuration.ORIENTATION_UNDEFINED &&
+                resources.configuration.orientation != fullscreenOrientation
+            if (hasRotated) {
+                pinchZoomController.rememberAndReset(animate)
             } else {
-                pinchZoomController.reset(animate = true)
+                pinchZoomController.reset(animate)
             }
+            fullscreenOrientation = Configuration.ORIENTATION_UNDEFINED
+            updateFrameResizeMode()
             if (PlayerHelper.swipeGestureEnabled) {
                 brightnessHelper.resetToSystemBrightness()
             }
@@ -1555,7 +1589,7 @@ class CustomExoPlayerView(
             updateDisplayedDurationType()
         }
         if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) {
-            pinchZoomController.reset(animate = false)
+            resetZoomToDefault()
         }
         if (events.contains(Player.EVENT_MEDIA_METADATA_CHANGED)) {
             // new video started
